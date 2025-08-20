@@ -16,8 +16,6 @@ library(tidyr)
 library(plotly)
 
 
-setwd("D:/DOCUMENTS/RMIT Data Science/4. Data Vis/app")
-
 ```
 
 ```{r, include = FALSE}
@@ -348,6 +346,7 @@ d3
 
 
 ```
+
 
 
 
