@@ -1,0 +1,356 @@
+---
+title: "Arrivals and Departures into Australia"
+output: 
+  flexdashboard::flex_dashboard:
+    orientation: columns
+    vertical_layout: fill
+    theme : journal
+---
+
+```{r setup, include=FALSE}
+library(flexdashboard)
+library(ggplot2)
+library(dplyr)
+library(readxl)
+library(tidyr)
+library(plotly)
+
+
+setwd("D:/DOCUMENTS/RMIT Data Science/4. Data Vis/app")
+
+```
+
+```{r, include = FALSE}
+#Import and clean the data
+arrivals <- read_xlsx("3401055004_OTSP_CountryofCitizenship_Oct20.xlsx", 
+                      sheet = 2, range = "B8:AZ258", col_names = FALSE)
+departures <- read_xlsx("3401055004_OTSP_CountryofCitizenship_Oct20.xlsx", 
+                       sheet = 3, range = "B8:AZ258", col_names = FALSE)
+
+# Transpose the data
+a <- as.data.frame(t(arrivals))
+a[1,1] = "Date"
+d <- as.data.frame(t(departures))
+d[1,1] = "Date"
+
+# Make country the column name
+colnames(a) <- a[1,]
+a = a[-1,]
+colnames(d) <- d[1,]
+d = d[-1,]
+
+# Convert to R dates from excel date
+a$Date <- as.Date(as.numeric(a$Date), origin = '1899-12-30')
+d$Date <- as.Date(as.numeric(d$Date), origin = '1899-12-30')
+
+# Make date the row names
+rownames(a) <- a$Date
+a$Date <- NULL
+rownames(d) <- d$Date
+d$Date <- NULL
+
+# Rename columns
+a <- a %>% rename(China = `China (excludes SARs and Taiwan)`,
+             UK = `United Kingdom Channel Islands and Isle of Man`,
+             USA = `United States of America`,
+             'South Korea' = `Korea Republic of (South)`)
+d <- d %>% rename(China = `China (excludes SARs and Taiwan)`,
+             UK = `United Kingdom Channel Islands and Isle of Man`,
+             USA = `United States of America`,
+             'South Korea' = `Korea Republic of (South)`)
+
+# Reduce data size by only selecting top 10 countries
+a[,1:250] <- lapply(a[,1:250], as.numeric)
+a_ordered <- a[ , order(colSums(-a))]
+a_final <- a_ordered[, 1:10] 
+
+d[,1:250] <- lapply(d[,1:250], as.numeric)
+d_ordered <- d[ , order(colSums(-d))]
+d_final <- d_ordered[, 1:10] 
+
+# Data for pie chart
+a_piedata <- data.frame(count = colSums(a_final))
+b <- a %>% select(-colnames(a_final)) %>% summarise_all(sum)
+a_piedata <- rbind(a_piedata, Other = rowSums(b))
+a_piedata <- cbind(Country = rownames(a_piedata), a_piedata)
+
+d_piedata <- data.frame(count = colSums(d_final))
+c <- d %>% select(-colnames(d_final)) %>% summarise_all(sum)
+d_piedata <- rbind(d_piedata, Other = rowSums(c))
+d_piedata <- cbind(Country = rownames(d_piedata), d_piedata)
+
+
+# Convert data to tall format for graph 1
+a_final <- cbind(Date = rownames(a_final), a_final)
+a_tall <- a_final %>% gather(Country, Count, Australia:`South Korea` )
+
+d_final <- cbind(Date = rownames(d_final), d_final)
+d_tall <- d_final %>% gather(Country, Count, Australia:`South Korea` )
+
+# Convert date to date format
+a_tall$Date <- as.Date(a_tall$Date)
+d_tall$Date <- as.Date(d_tall$Date)
+
+
+```
+
+Arrivals
+=======================================================================
+
+Row {data-width=700}
+-----------------------------------------------------------------------
+
+### Arrivals into Australia 
+Click on a button to see arrivals by citizenship or select multiple countries and compare arrivals over time
+```{r}
+updatemenus <- list(
+  list(active = 0, x = -.125, type= 'buttons',
+    buttons = list(
+      list(
+        label = "Australia",
+        method = "update",
+        args = list(list(visible = c(TRUE, "legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(   
+        label = "New Zealand",
+        method = "update",
+        args = list(list(visible = c("legendonly",TRUE,  "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(
+        label = "China",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", TRUE, "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),     
+      list(
+        label = "UK",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly",TRUE,  "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(
+        label = "USA",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", TRUE, "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(   
+        label = "India",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",TRUE, 
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(
+        label = "Malaysia",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly",TRUE,  "legendonly", "legendonly", "legendonly" )))),     
+      list(
+        label = "Japan",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly",TRUE,  "legendonly", "legendonly" )))),
+      list(
+        label = "Singapore",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly",TRUE,  "legendonly" )))),
+      list(   
+        label = "South Korea",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly",TRUE))))
+    )
+  )
+)
+
+  
+a2 <- plot_ly(data = a_final) %>%
+    add_lines(x = ~Date, y = ~Australia, name ="Australia", visible = "TRUE")  %>%
+    add_lines(x = ~Date, y = ~a_final$`New Zealand`, name ="New Zealand", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~China, name ="China", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~UK, name ="UK", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~USA, name ="USA", visible = "legondonly")  %>%    
+    add_lines(x = ~Date, y = ~India, name ="India", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~Malaysia, name ="Malaysia", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~Japan, name ="Japan", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~Singapore, name ="Singapore", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~'South Korea', name ="South Korea", visible = "legondonly")  %>%
+
+  layout(
+    showlegend = TRUE,
+    xaxis=list(zeroline = FALSE,title="Date", type = "date", tickformat = "%b %y"),
+    yaxis=list(zeroline = FALSE,title="Number of Arrivals"),
+    updatemenus=updatemenus)
+
+a2 
+```
+
+
+Row {data-width=350}
+-----------------------------------------------------------------------
+
+### Arrivals by Citizenship
+
+```{r}
+
+
+a1 <- ggplot(data = a_tall, aes(x = Date, y = (Count/1000)))+
+  geom_line(aes(colour = Country)) +
+  ylab("Number of Arrivals (thousand)") +
+  scale_x_date(breaks = "3 months", minor_breaks = "1 month",
+               date_labels = "%b %y") +
+  theme_minimal()+
+  theme(axis.text.x=element_text(angle = 45, hjust = 1))
+  
+
+fig <- ggplotly(a1) 
+fig
+ 
+
+```
+
+### Proportion Arrivals by Citizenship since Sept 2016
+
+```{r}
+
+a3 <- plot_ly(a_piedata, labels = ~Country, values = ~count, type = 'pie', sort = FALSE) %>%
+  layout(
+    xaxis = list(showgrid = FALSE, zeroline = FALSE, showticklabels = FALSE)
+  )
+                           
+
+a3
+
+
+```
+
+
+Departures
+==============================================================================
+
+Row {data-width=700}
+-----------------------------------------------------------------------
+
+### Departures from Australia 
+Click on a button to see arrivals by citizenship or select multiple countries and compare arrivals over time
+```{r}
+updatemenus <- list(
+  list(active = 0, x = -.125, type= 'buttons',
+    buttons = list(
+      list(
+        label = "Australia",
+        method = "update",
+        args = list(list(visible = c(TRUE, "legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(   
+        label = "New Zealand",
+        method = "update",
+        args = list(list(visible = c("legendonly",TRUE,  "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(
+        label = "China",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", TRUE, "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),     
+      list(
+        label = "UK",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly",TRUE,  "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(
+        label = "USA",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", TRUE, "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(   
+        label = "India",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",TRUE, 
+                                     "legendonly", "legendonly", "legendonly", "legendonly" )))),
+      list(
+        label = "Malaysia",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly",TRUE,  "legendonly", "legendonly", "legendonly" )))),     
+      list(
+        label = "Japan",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly",TRUE,  "legendonly", "legendonly" )))),
+      list(
+        label = "Singapore",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly",TRUE,  "legendonly" )))),
+      list(   
+        label = "South Korea",
+        method = "update",
+        args = list(list(visible = c("legendonly", "legendonly", "legendonly", "legendonly", "legendonly",
+                                     "legendonly", "legendonly", "legendonly", "legendonly",TRUE))))
+    )
+  )
+)
+
+  
+d1 <- plot_ly(data = d_final) %>%
+    add_lines(x = ~Date, y = ~Australia, name ="Australia", visible = "TRUE")  %>%
+    add_lines(x = ~Date, y = ~d_final$`New Zealand`, name ="New Zealand", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~China, name ="China", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~UK, name ="UK", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~USA, name ="USA", visible = "legondonly")  %>%    
+    add_lines(x = ~Date, y = ~India, name ="India", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~Malaysia, name ="Malaysia", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~Japan, name ="Japan", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~Singapore, name ="Singapore", visible = "legondonly")  %>%
+    add_lines(x = ~Date, y = ~'South Korea', name ="South Korea", visible = "legondonly")  %>%
+
+  layout(
+    showlegend = TRUE,
+    xaxis=list(zeroline = FALSE,title="Date", type = "date", tickformat = "%b %y"),
+    yaxis=list(zeroline = FALSE,title="Number of Arrivals"),
+    updatemenus=updatemenus)
+
+d1 
+```
+
+
+Row {data-width=350}
+-----------------------------------------------------------------------
+
+### Departures by Citizenship
+
+```{r}
+
+
+d2 <- ggplot(data = d_tall, aes(x = Date, y = (Count/1000)))+
+  geom_line(aes(colour = Country)) +
+  ylab("Number of Arrivals (thousand)") +
+  scale_x_date(breaks = "3 months", minor_breaks = "1 month",
+               date_labels = "%b %y") +
+  theme_minimal()+
+  theme(axis.text.x=element_text(angle = 45, hjust = 1))
+  
+
+fig2 <- ggplotly(d2) 
+fig2
+ 
+
+```
+
+### Proportion of Departures by Citizenship since Sept 2016
+
+```{r}
+
+d3 <- plot_ly(d_piedata, labels = ~Country, values = ~count, type = 'pie', sort = FALSE) %>%
+  layout(
+    xaxis = list(showgrid = FALSE, zeroline = FALSE, showticklabels = FALSE)
+  )
+                           
+
+d3
+
+
+```
+
+
+
+
+
+
